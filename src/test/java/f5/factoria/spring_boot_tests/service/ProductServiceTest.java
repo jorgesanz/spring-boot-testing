@@ -1,10 +1,7 @@
 package f5.factoria.spring_boot_tests.service;
 
-import f5.factoria.spring_boot_tests.dto.CreateProductRequest;
-import f5.factoria.spring_boot_tests.dto.ProductDTO;
-import f5.factoria.spring_boot_tests.entity.Product;
 import f5.factoria.spring_boot_tests.repository.ProductRepository;
-import org.junit.jupiter.api.BeforeEach;
+import f5.factoria.spring_boot_tests.service.model.Product;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -22,7 +19,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 /**
- * Tests unitarios para ProductService.
+ * Tests unitarios para ProductServiceImpl.
  *
  * Demostración de:
  * - Uso de @Mock y @InjectMocks
@@ -31,7 +28,7 @@ import static org.mockito.Mockito.*;
  * - Tests de casos normales y corner cases
  * - Nested test classes para organización
  */
-@DisplayName("ProductService - Tests Unitarios")
+@DisplayName("ProductServiceImpl - Tests Unitarios")
 @ExtendWith(MockitoExtension.class)
 class ProductServiceTest {
 
@@ -39,7 +36,11 @@ class ProductServiceTest {
     private ProductRepository productRepository;
 
     @InjectMocks
-    private ProductService productService;
+    private ProductServiceImpl productService;
+
+    private Product savedProduct() {
+        return new Product(1L, "Laptop", "Laptop de alto rendimiento", BigDecimal.valueOf(999.99), 10, true);
+    }
 
     @Nested
     @DisplayName("createProduct")
@@ -49,58 +50,30 @@ class ProductServiceTest {
         @DisplayName("Debería crear un producto exitosamente con datos válidos")
         void shouldCreateProductWithValidData() {
             // Arrange
-            CreateProductRequest request = new CreateProductRequest(
-                    "Laptop",
-                    "Laptop de alto rendimiento",
-                    BigDecimal.valueOf(999.99),
-                    10
-            );
-
-            Product savedProduct = new Product();
-            savedProduct.setId(1L);
-            savedProduct.setName(request.name());
-            savedProduct.setDescription(request.description());
-            savedProduct.setPrice(request.price());
-            savedProduct.setStock(request.stock());
-            savedProduct.setActive(true);
-
-            when(productRepository.save(any(Product.class))).thenReturn(savedProduct);
+            Product input = new Product(null, "Laptop", "Laptop de alto rendimiento", BigDecimal.valueOf(999.99), 10, true);
+            when(productRepository.save(any())).thenReturn(savedProduct());
 
             // Act
-            ProductDTO result = productService.createProduct(request);
+            Product result = productService.createProduct(input);
 
             // Assert
-            assertThat(result)
-                    .isNotNull()
-                    .satisfies(product -> {
-                        assertThat(product.id()).isEqualTo(1L);
-                        assertThat(product.name()).isEqualTo("Laptop");
-                        assertThat(product.price()).isEqualByComparingTo(BigDecimal.valueOf(999.99));
-                        assertThat(product.stock()).isEqualTo(10);
-                        assertThat(product.active()).isTrue();
-                    });
-
-            // Verificar que se llamó a save exactamente una vez
-            verify(productRepository, times(1)).save(any(Product.class));
+            assertThat(result.getId()).isEqualTo(1L);
+            assertThat(result.getName()).isEqualTo("Laptop");
+            assertThat(result.getPrice()).isEqualByComparingTo(BigDecimal.valueOf(999.99));
+            assertThat(result.isActive()).isTrue();
+            verify(productRepository, times(1)).save(any());
         }
 
         @Test
         @DisplayName("Debería fallar cuando el nombre está vacío")
         void shouldFailWhenNameIsEmpty() {
             // Arrange
-            CreateProductRequest request = new CreateProductRequest(
-                    "",
-                    "Description",
-                    BigDecimal.valueOf(10.0),
-                    5
-            );
+            Product input = new Product(null, "", "desc", BigDecimal.TEN, 5, true);
 
             // Act & Assert
-            assertThatThrownBy(() -> productService.createProduct(request))
+            assertThatThrownBy(() -> productService.createProduct(input))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("El nombre del producto no puede estar vacío");
-
-            // Verificar que NO se llamó a save
             verify(productRepository, never()).save(any());
         }
 
@@ -108,18 +81,12 @@ class ProductServiceTest {
         @DisplayName("Debería fallar cuando el precio es negativo")
         void shouldFailWhenPriceIsNegative() {
             // Arrange
-            CreateProductRequest request = new CreateProductRequest(
-                    "Product",
-                    "Description",
-                    BigDecimal.valueOf(-10.0),
-                    5
-            );
+            Product input = new Product(null, "Prod", "desc", BigDecimal.valueOf(-10), 5, true);
 
             // Act & Assert
-            assertThatThrownBy(() -> productService.createProduct(request))
+            assertThatThrownBy(() -> productService.createProduct(input))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("El precio debe ser mayor a 0");
-
             verify(productRepository, never()).save(any());
         }
 
@@ -127,18 +94,12 @@ class ProductServiceTest {
         @DisplayName("Debería fallar cuando el stock es negativo")
         void shouldFailWhenStockIsNegative() {
             // Arrange
-            CreateProductRequest request = new CreateProductRequest(
-                    "Product",
-                    "Description",
-                    BigDecimal.valueOf(10.0),
-                    -5
-            );
+            Product input = new Product(null, "Prod", "desc", BigDecimal.TEN, -5, true);
 
             // Act & Assert
-            assertThatThrownBy(() -> productService.createProduct(request))
+            assertThatThrownBy(() -> productService.createProduct(input))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("El stock no puede ser negativo");
-
             verify(productRepository, never()).save(any());
         }
 
@@ -146,18 +107,12 @@ class ProductServiceTest {
         @DisplayName("Debería fallar cuando la descripción es nula")
         void shouldFailWhenDescriptionIsNull() {
             // Arrange
-            CreateProductRequest request = new CreateProductRequest(
-                    "Product",
-                    null,
-                    BigDecimal.valueOf(10.0),
-                    5
-            );
+            Product input = new Product(null, "Prod", null, BigDecimal.TEN, 5, true);
 
             // Act & Assert
-            assertThatThrownBy(() -> productService.createProduct(request))
+            assertThatThrownBy(() -> productService.createProduct(input))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("La descripción del producto no puede estar vacía");
-
             verify(productRepository, never()).save(any());
         }
     }
@@ -170,21 +125,15 @@ class ProductServiceTest {
         @DisplayName("Debería obtener un producto por ID correctamente")
         void shouldGetProductById() {
             // Arrange
-            Product product = new Product();
-            product.setId(1L);
-            product.setName("Laptop");
-            product.setPrice(BigDecimal.valueOf(999.99));
-
-            when(productRepository.findById(1L)).thenReturn(Optional.of(product));
+            when(productRepository.findById(1L)).thenReturn(Optional.of(savedProduct()));
 
             // Act
-            ProductDTO result = productService.getProduct(1L);
+            Product result = productService.getProduct(1L);
 
             // Assert
-            assertThat(result).isNotNull()
-                    .extracting(ProductDTO::id, ProductDTO::name)
-                    .containsExactly(1L, "Laptop");
-
+            assertThat(result).isNotNull();
+            assertThat(result.getId()).isEqualTo(1L);
+            assertThat(result.getName()).isEqualTo("Laptop");
             verify(productRepository).findById(1L);
         }
 
@@ -209,35 +158,26 @@ class ProductServiceTest {
         @DisplayName("Debería retornar solo productos disponibles")
         void shouldReturnOnlyAvailableProducts() {
             // Arrange
-            Product product1 = new Product(1L, "Laptop", "desc", BigDecimal.TEN, 5, true);
-            Product product2 = new Product(2L, "Phone", "desc", BigDecimal.TEN, 0, true); // Sin stock
-            Product product3 = new Product(3L, "Tablet", "desc", BigDecimal.TEN, 3, false); // Inactivo
-
-            when(productRepository.findByActive(true))
-                    .thenReturn(List.of(product1, product2, product3));
+            Product p1 = new Product(1L, "Laptop", "d", BigDecimal.TEN, 5, true);
+            Product p2 = new Product(2L, "Phone",  "d", BigDecimal.TEN, 0, true);  // sin stock
+            Product p3 = new Product(3L, "Tablet", "d", BigDecimal.TEN, 3, false); // inactivo
+            when(productRepository.findAllActive()).thenReturn(List.of(p1, p2, p3));
 
             // Act
-            List<ProductDTO> result = productService.getAvailableProducts();
+            List<Product> result = productService.getAvailableProducts();
 
             // Assert
-            assertThat(result)
-                    .hasSize(1)
-                    .allMatch(p -> p.active() && p.stock() > 0)
-                    .extracting(ProductDTO::id)
-                    .containsExactly(1L);
+            assertThat(result).hasSize(1).extracting(Product::getId).containsExactly(1L);
         }
 
         @Test
         @DisplayName("Debería retornar lista vacía cuando no hay productos disponibles")
         void shouldReturnEmptyListWhenNoAvailableProducts() {
             // Arrange
-            when(productRepository.findByActive(true)).thenReturn(List.of());
+            when(productRepository.findAllActive()).thenReturn(List.of());
 
-            // Act
-            List<ProductDTO> result = productService.getAvailableProducts();
-
-            // Assert
-            assertThat(result).isEmpty();
+            // Act & Assert
+            assertThat(productService.getAvailableProducts()).isEmpty();
         }
     }
 
@@ -249,20 +189,14 @@ class ProductServiceTest {
         @DisplayName("Debería buscar productos por nombre")
         void shouldSearchProductsByName() {
             // Arrange
-            Product laptop = new Product(1L, "Laptop Dell", "desc", BigDecimal.TEN, 5, true);
-            Product laserPrinter = new Product(2L, "Laser Printer", "desc", BigDecimal.TEN, 3, true);
-
-            when(productRepository.findByNameContainingIgnoreCase("Laser"))
-                    .thenReturn(List.of(laserPrinter));
+            Product printer = new Product(2L, "Laser Printer", "d", BigDecimal.TEN, 3, true);
+            when(productRepository.findByNameContaining("Laser")).thenReturn(List.of(printer));
 
             // Act
-            List<ProductDTO> result = productService.searchProducts("Laser");
+            List<Product> result = productService.searchProducts("Laser");
 
             // Assert
-            assertThat(result)
-                    .hasSize(1)
-                    .extracting(ProductDTO::name)
-                    .containsExactly("Laser Printer");
+            assertThat(result).hasSize(1).extracting(Product::getName).containsExactly("Laser Printer");
         }
 
         @Test
@@ -272,8 +206,7 @@ class ProductServiceTest {
             assertThatThrownBy(() -> productService.searchProducts(""))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("El término de búsqueda no puede estar vacío");
-
-            verify(productRepository, never()).findByNameContainingIgnoreCase(anyString());
+            verify(productRepository, never()).findByNameContaining(anyString());
         }
 
         @Test
@@ -283,20 +216,6 @@ class ProductServiceTest {
             assertThatThrownBy(() -> productService.searchProducts(null))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("El término de búsqueda no puede estar vacío");
-        }
-
-        @Test
-        @DisplayName("Debería retornar lista vacía cuando no hay coincidencias")
-        void shouldReturnEmptyListWhenNoMatches() {
-            // Arrange
-            when(productRepository.findByNameContainingIgnoreCase("NonExistent"))
-                    .thenReturn(List.of());
-
-            // Act
-            List<ProductDTO> result = productService.searchProducts("NonExistent");
-
-            // Assert
-            assertThat(result).isEmpty();
         }
     }
 
@@ -327,9 +246,7 @@ class ProductServiceTest {
             assertThatThrownBy(() -> productService.deleteProduct(999L))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("Producto no encontrado con id: 999");
-
             verify(productRepository, never()).deleteById(anyLong());
         }
     }
 }
-

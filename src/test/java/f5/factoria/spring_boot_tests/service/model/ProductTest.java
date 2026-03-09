@@ -1,4 +1,4 @@
-package f5.factoria.spring_boot_tests.entity;
+package f5.factoria.spring_boot_tests.service.model;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -17,8 +17,13 @@ import static org.assertj.core.api.Assertions.*;
  * - Validación de excepciones
  * - Corner cases en operaciones de stock
  */
-@DisplayName("Product Entity - Tests Unitarios")
+@DisplayName("Product Domain - Tests Unitarios")
 class ProductTest {
+
+    // Helper: producto válido con stock dado
+    private Product product(int stock) {
+        return new Product(1L, "Laptop", "desc", BigDecimal.TEN, stock, true);
+    }
 
     @Nested
     @DisplayName("isAvailable")
@@ -27,31 +32,20 @@ class ProductTest {
         @Test
         @DisplayName("Debería estar disponible cuando está activo y tiene stock")
         void shouldBeAvailableWhenActiveAndHasStock() {
-            // Arrange
-            Product product = new Product(1L, "Laptop", "desc", BigDecimal.TEN, 5, true);
-
-            // Act & Assert
-            assertThat(product.isAvailable()).isTrue();
+            assertThat(product(5).isAvailable()).isTrue();
         }
 
         @Test
         @DisplayName("No debería estar disponible cuando está inactivo")
         void shouldNotBeAvailableWhenInactive() {
-            // Arrange
-            Product product = new Product(1L, "Laptop", "desc", BigDecimal.TEN, 5, false);
-
-            // Act & Assert
-            assertThat(product.isAvailable()).isFalse();
+            Product p = new Product(1L, "Laptop", "desc", BigDecimal.TEN, 5, false);
+            assertThat(p.isAvailable()).isFalse();
         }
 
         @Test
         @DisplayName("No debería estar disponible cuando no tiene stock")
         void shouldNotBeAvailableWhenOutOfStock() {
-            // Arrange
-            Product product = new Product(1L, "Laptop", "desc", BigDecimal.TEN, 0, true);
-
-            // Act & Assert
-            assertThat(product.isAvailable()).isFalse();
+            assertThat(product(0).isAvailable()).isFalse();
         }
     }
 
@@ -62,38 +56,26 @@ class ProductTest {
         @Test
         @DisplayName("Debería disminuir el stock correctamente")
         void shouldDecreaseStockCorrectly() {
-            // Arrange
-            Product product = new Product(1L, "Laptop", "desc", BigDecimal.TEN, 10, true);
-
-            // Act
-            product.decreaseStock(3);
-
-            // Assert
-            assertThat(product.getStock()).isEqualTo(7);
+            Product p = product(10);
+            p.decreaseStock(3);
+            assertThat(p.getStock()).isEqualTo(7);
         }
 
         @Test
         @DisplayName("Debería fallar cuando la cantidad es 0")
         void shouldFailWhenQuantityIsZero() {
-            // Arrange
-            Product product = new Product(1L, "Laptop", "desc", BigDecimal.TEN, 10, true);
-
-            // Act & Assert
-            assertThatThrownBy(() -> product.decreaseStock(0))
+            Product p = product(10);
+            assertThatThrownBy(() -> p.decreaseStock(0))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("La cantidad debe ser mayor a 0");
-
-            assertThat(product.getStock()).isEqualTo(10);
+            assertThat(p.getStock()).isEqualTo(10);
         }
 
         @Test
         @DisplayName("Debería fallar cuando la cantidad es negativa")
         void shouldFailWhenQuantityIsNegative() {
-            // Arrange
-            Product product = new Product(1L, "Laptop", "desc", BigDecimal.TEN, 10, true);
-
-            // Act & Assert
-            assertThatThrownBy(() -> product.decreaseStock(-5))
+            Product p = product(10);
+            assertThatThrownBy(() -> p.decreaseStock(-5))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("La cantidad debe ser mayor a 0");
         }
@@ -101,29 +83,20 @@ class ProductTest {
         @Test
         @DisplayName("Debería fallar cuando no hay stock suficiente")
         void shouldFailWhenInsufficientStock() {
-            // Arrange
-            Product product = new Product(1L, "Laptop", "desc", BigDecimal.TEN, 5, true);
-
-            // Act & Assert
-            assertThatThrownBy(() -> product.decreaseStock(10))
+            Product p = product(5);
+            assertThatThrownBy(() -> p.decreaseStock(10))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("Stock insuficiente");
-
-            assertThat(product.getStock()).isEqualTo(5);
+            assertThat(p.getStock()).isEqualTo(5);
         }
 
         @Test
         @DisplayName("Debería permitir disminuir todo el stock")
         void shouldAllowDecreasingAllStock() {
-            // Arrange
-            Product product = new Product(1L, "Laptop", "desc", BigDecimal.TEN, 5, true);
-
-            // Act
-            product.decreaseStock(5);
-
-            // Assert
-            assertThat(product.getStock()).isZero();
-            assertThat(product.isAvailable()).isFalse();
+            Product p = product(5);
+            p.decreaseStock(5);
+            assertThat(p.getStock()).isZero();
+            assertThat(p.isAvailable()).isFalse();
         }
     }
 
@@ -134,38 +107,26 @@ class ProductTest {
         @Test
         @DisplayName("Debería aumentar el stock correctamente")
         void shouldIncreaseStockCorrectly() {
-            // Arrange
-            Product product = new Product(1L, "Laptop", "desc", BigDecimal.TEN, 5, true);
-
-            // Act
-            product.increaseStock(3);
-
-            // Assert
-            assertThat(product.getStock()).isEqualTo(8);
+            Product p = product(5);
+            p.increaseStock(3);
+            assertThat(p.getStock()).isEqualTo(8);
         }
 
         @Test
         @DisplayName("Debería fallar cuando la cantidad es 0")
         void shouldFailWhenQuantityIsZero() {
-            // Arrange
-            Product product = new Product(1L, "Laptop", "desc", BigDecimal.TEN, 5, true);
-
-            // Act & Assert
-            assertThatThrownBy(() -> product.increaseStock(0))
+            Product p = product(5);
+            assertThatThrownBy(() -> p.increaseStock(0))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("La cantidad debe ser mayor a 0");
-
-            assertThat(product.getStock()).isEqualTo(5);
+            assertThat(p.getStock()).isEqualTo(5);
         }
 
         @Test
         @DisplayName("Debería fallar cuando la cantidad es negativa")
         void shouldFailWhenQuantityIsNegative() {
-            // Arrange
-            Product product = new Product(1L, "Laptop", "desc", BigDecimal.TEN, 5, true);
-
-            // Act & Assert
-            assertThatThrownBy(() -> product.increaseStock(-3))
+            Product p = product(5);
+            assertThatThrownBy(() -> p.increaseStock(-3))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("La cantidad debe ser mayor a 0");
         }

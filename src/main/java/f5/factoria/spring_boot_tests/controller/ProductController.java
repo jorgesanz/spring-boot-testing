@@ -1,7 +1,9 @@
 package f5.factoria.spring_boot_tests.controller;
 
-import f5.factoria.spring_boot_tests.dto.CreateProductRequest;
-import f5.factoria.spring_boot_tests.dto.ProductDTO;
+import f5.factoria.spring_boot_tests.controller.dto.CreateProductRequest;
+import f5.factoria.spring_boot_tests.controller.dto.ProductResponse;
+import f5.factoria.spring_boot_tests.controller.mapper.ProductMapper;
+import f5.factoria.spring_boot_tests.service.model.Product;
 import f5.factoria.spring_boot_tests.service.ProductService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -14,41 +16,39 @@ import java.util.List;
 public class ProductController {
 
     private final ProductService productService;
+    private final ProductMapper mapper;
 
-    public ProductController(ProductService productService) {
+    public ProductController(ProductService productService, ProductMapper mapper) {
         this.productService = productService;
+        this.mapper = mapper;
     }
 
     @PostMapping
-    public ResponseEntity<ProductDTO> createProduct(@RequestBody CreateProductRequest request) {
-        ProductDTO product = productService.createProduct(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(product);
+    public ResponseEntity<ProductResponse> createProduct(@RequestBody CreateProductRequest request) {
+        Product created = productService.createProduct(mapper.toDomain(request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toResponse(created));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ProductDTO> getProduct(@PathVariable Long id) {
-        ProductDTO product = productService.getProduct(id);
-        return ResponseEntity.ok(product);
+    public ResponseEntity<ProductResponse> getProduct(@PathVariable Long id) {
+        return ResponseEntity.ok(mapper.toResponse(productService.getProduct(id)));
     }
 
     @GetMapping
-    public ResponseEntity<List<ProductDTO>> getAvailableProducts() {
-        List<ProductDTO> products = productService.getAvailableProducts();
-        return ResponseEntity.ok(products);
+    public ResponseEntity<List<ProductResponse>> getAvailableProducts() {
+        return ResponseEntity.ok(mapper.toResponseList(productService.getAvailableProducts()));
     }
 
     @GetMapping("/search")
-    public ResponseEntity<List<ProductDTO>> searchProducts(@RequestParam String query) {
-        List<ProductDTO> products = productService.searchProducts(query);
-        return ResponseEntity.ok(products);
+    public ResponseEntity<List<ProductResponse>> searchProducts(@RequestParam String query) {
+        return ResponseEntity.ok(mapper.toResponseList(productService.searchProducts(query)));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ProductDTO> updateProduct(
-            @PathVariable Long id,
-            @RequestBody CreateProductRequest request) {
-        ProductDTO product = productService.updateProduct(id, request);
-        return ResponseEntity.ok(product);
+    public ResponseEntity<ProductResponse> updateProduct(@PathVariable Long id,
+                                                         @RequestBody CreateProductRequest request) {
+        Product updated = productService.updateProduct(id, mapper.toDomain(request));
+        return ResponseEntity.ok(mapper.toResponse(updated));
     }
 
     @DeleteMapping("/{id}")
@@ -58,15 +58,10 @@ public class ProductController {
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<ErrorResponse> handleIllegalArgumentException(IllegalArgumentException e) {
-        ErrorResponse response = new ErrorResponse(
-                HttpStatus.BAD_REQUEST.value(),
-                e.getMessage()
-        );
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+    public ResponseEntity<ErrorResponse> handleIllegalArgument(IllegalArgumentException e) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), e.getMessage()));
     }
 
     record ErrorResponse(int status, String message) {}
 }
-
-

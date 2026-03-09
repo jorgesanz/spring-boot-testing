@@ -1,8 +1,8 @@
 package f5.factoria.spring_boot_tests.controller;
 
-import f5.factoria.spring_boot_tests.dto.CreateProductRequest;
-import f5.factoria.spring_boot_tests.entity.Product;
-import f5.factoria.spring_boot_tests.repository.ProductRepository;
+import f5.factoria.spring_boot_tests.controller.dto.CreateProductRequest;
+import f5.factoria.spring_boot_tests.repository.entity.ProductEntity;
+import f5.factoria.spring_boot_tests.repository.JpaProductRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -16,7 +16,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
-import java.util.List;
 
 import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -45,7 +44,7 @@ class ProductControllerIntegrationTest {
     private MockMvc mockMvc;
 
     @Autowired
-    private ProductRepository productRepository;
+    private JpaProductRepository productRepository;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -53,6 +52,12 @@ class ProductControllerIntegrationTest {
     @BeforeEach
     void cleanDatabase() {
         productRepository.deleteAll();
+    }
+
+    private ProductEntity save(String name, String desc, BigDecimal price, int stock, boolean active) {
+        ProductEntity e = new ProductEntity();
+        e.setName(name); e.setDescription(desc); e.setPrice(price); e.setStock(stock); e.setActive(active);
+        return productRepository.save(e);
     }
 
     @Nested
@@ -64,11 +69,7 @@ class ProductControllerIntegrationTest {
         void shouldCreateProductSuccessfully() throws Exception {
             // Arrange
             CreateProductRequest request = new CreateProductRequest(
-                    "Laptop Gaming",
-                    "Laptop de gaming con GPU RTX",
-                    BigDecimal.valueOf(1599.99),
-                    3
-            );
+                    "Laptop Gaming", "Laptop de gaming con GPU RTX", BigDecimal.valueOf(1599.99), 3);
 
             // Act & Assert
             mockMvc.perform(post("/api/products")
@@ -86,12 +87,7 @@ class ProductControllerIntegrationTest {
         @DisplayName("Debería fallar con precio negativo")
         void shouldFailWithNegativePrice() throws Exception {
             // Arrange
-            CreateProductRequest request = new CreateProductRequest(
-                    "Product",
-                    "Description",
-                    BigDecimal.valueOf(-100),
-                    5
-            );
+            CreateProductRequest request = new CreateProductRequest("Product", "Desc", BigDecimal.valueOf(-100), 5);
 
             // Act & Assert
             mockMvc.perform(post("/api/products")
@@ -105,12 +101,7 @@ class ProductControllerIntegrationTest {
         @DisplayName("Debería fallar con nombre vacío")
         void shouldFailWithEmptyName() throws Exception {
             // Arrange
-            CreateProductRequest request = new CreateProductRequest(
-                    "",
-                    "Description",
-                    BigDecimal.valueOf(100),
-                    5
-            );
+            CreateProductRequest request = new CreateProductRequest("", "Desc", BigDecimal.valueOf(100), 5);
 
             // Act & Assert
             mockMvc.perform(post("/api/products")
@@ -129,10 +120,7 @@ class ProductControllerIntegrationTest {
         @DisplayName("Debería obtener un producto existente")
         void shouldGetExistingProduct() throws Exception {
             // Arrange
-            Product product = productRepository.save(
-                    new Product(null, "Test Product", "Test Description",
-                            BigDecimal.valueOf(99.99), 10, true)
-            );
+            ProductEntity product = save("Test Product", "Test Description", BigDecimal.valueOf(99.99), 10, true);
 
             // Act & Assert
             mockMvc.perform(get("/api/products/" + product.getId()))
@@ -143,7 +131,7 @@ class ProductControllerIntegrationTest {
         }
 
         @Test
-        @DisplayName("Debería retornar 404 para producto inexistente")
+        @DisplayName("Debería retornar error para producto inexistente")
         void shouldReturn404ForNonExistentProduct() throws Exception {
             // Act & Assert
             mockMvc.perform(get("/api/products/999999"))
@@ -160,11 +148,9 @@ class ProductControllerIntegrationTest {
         @DisplayName("Debería retornar solo productos disponibles")
         void shouldReturnOnlyAvailableProducts() throws Exception {
             // Arrange
-            productRepository.saveAll(List.of(
-                    new Product(null, "Laptop", "desc", BigDecimal.TEN, 5, true),
-                    new Product(null, "Mouse", "desc", BigDecimal.TEN, 0, true), // Sin stock
-                    new Product(null, "Monitor", "desc", BigDecimal.TEN, 3, true)
-            ));
+            save("Laptop", "d", BigDecimal.TEN, 5, true);
+            save("Mouse",  "d", BigDecimal.TEN, 0, true);  // sin stock
+            save("Monitor","d", BigDecimal.TEN, 3, true);
 
             // Act & Assert
             mockMvc.perform(get("/api/products"))
@@ -182,15 +168,12 @@ class ProductControllerIntegrationTest {
         @DisplayName("Debería buscar productos por nombre")
         void shouldSearchProducts() throws Exception {
             // Arrange
-            productRepository.saveAll(List.of(
-                    new Product(null, "Laptop Dell", "desc", BigDecimal.TEN, 5, true),
-                    new Product(null, "Laptop HP", "desc", BigDecimal.TEN, 3, true),
-                    new Product(null, "Mouse", "desc", BigDecimal.TEN, 10, true)
-            ));
+            save("Laptop Dell", "d", BigDecimal.TEN, 5, true);
+            save("Laptop HP",   "d", BigDecimal.TEN, 3, true);
+            save("Mouse",       "d", BigDecimal.TEN, 10, true);
 
             // Act & Assert
-            mockMvc.perform(get("/api/products/search")
-                    .param("query", "Laptop"))
+            mockMvc.perform(get("/api/products/search").param("query", "Laptop"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$", hasSize(2)))
                     .andExpect(jsonPath("$[*].name", containsInAnyOrder("Laptop Dell", "Laptop HP")));
@@ -205,17 +188,9 @@ class ProductControllerIntegrationTest {
         @DisplayName("Debería actualizar un producto")
         void shouldUpdateProduct() throws Exception {
             // Arrange
-            Product product = productRepository.save(
-                    new Product(null, "Old Name", "Old Description",
-                            BigDecimal.valueOf(100), 5, true)
-            );
-
+            ProductEntity product = save("Old Name", "Old Description", BigDecimal.valueOf(100), 5, true);
             CreateProductRequest updateRequest = new CreateProductRequest(
-                    "New Name",
-                    "New Description",
-                    BigDecimal.valueOf(200),
-                    10
-            );
+                    "New Name", "New Description", BigDecimal.valueOf(200), 10);
 
             // Act & Assert
             mockMvc.perform(put("/api/products/" + product.getId())
@@ -235,16 +210,12 @@ class ProductControllerIntegrationTest {
         @DisplayName("Debería eliminar un producto")
         void shouldDeleteProduct() throws Exception {
             // Arrange
-            Product product = productRepository.save(
-                    new Product(null, "Product to delete", "desc",
-                            BigDecimal.TEN, 5, true)
-            );
+            ProductEntity product = save("To delete", "desc", BigDecimal.TEN, 5, true);
 
             // Act & Assert
             mockMvc.perform(delete("/api/products/" + product.getId()))
                     .andExpect(status().isNoContent());
 
-            // Verify deletion
             mockMvc.perform(get("/api/products/" + product.getId()))
                     .andExpect(status().isBadRequest());
         }

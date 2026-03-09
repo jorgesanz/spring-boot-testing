@@ -1,11 +1,11 @@
 package f5.factoria.spring_boot_tests.controller;
 
-import f5.factoria.spring_boot_tests.dto.CreateOrderItemRequest;
-import f5.factoria.spring_boot_tests.dto.CreateOrderRequest;
-import f5.factoria.spring_boot_tests.entity.Order;
-import f5.factoria.spring_boot_tests.entity.Product;
-import f5.factoria.spring_boot_tests.repository.OrderRepository;
-import f5.factoria.spring_boot_tests.repository.ProductRepository;
+import f5.factoria.spring_boot_tests.controller.dto.CreateOrderItemRequest;
+import f5.factoria.spring_boot_tests.controller.dto.CreateOrderRequest;
+import f5.factoria.spring_boot_tests.repository.entity.OrderEntity;
+import f5.factoria.spring_boot_tests.repository.entity.ProductEntity;
+import f5.factoria.spring_boot_tests.repository.JpaOrderRepository;
+import f5.factoria.spring_boot_tests.repository.JpaProductRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -48,10 +48,10 @@ class OrderControllerIntegrationTest {
     private MockMvc mockMvc;
 
     @Autowired
-    private ProductRepository productRepository;
+    private JpaProductRepository productRepository;
 
     @Autowired
-    private OrderRepository orderRepository;
+    private JpaOrderRepository orderRepository;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -62,6 +62,20 @@ class OrderControllerIntegrationTest {
         productRepository.deleteAll();
     }
 
+    private ProductEntity saveProduct(String name, BigDecimal price, int stock, boolean active) {
+        ProductEntity e = new ProductEntity();
+        e.setName(name); e.setDescription("desc"); e.setPrice(price); e.setStock(stock); e.setActive(active);
+        return productRepository.save(e);
+    }
+
+    private OrderEntity saveOrder(String email, OrderEntity.OrderStatus status) {
+        OrderEntity e = new OrderEntity();
+        e.setCustomerEmail(email);
+        e.setTotalAmount(BigDecimal.TEN);
+        e.setStatus(status);
+        return orderRepository.save(e);
+    }
+
     @Nested
     @DisplayName("POST /api/orders")
     class CreateOrderEndpointTest {
@@ -70,14 +84,10 @@ class OrderControllerIntegrationTest {
         @DisplayName("Debería crear un pedido exitosamente")
         void shouldCreateOrderSuccessfully() throws Exception {
             // Arrange
-            Product product = productRepository.save(
-                    new Product(null, "Laptop", "desc", BigDecimal.valueOf(999.99), 10, true)
-            );
-
+            ProductEntity product = saveProduct("Laptop", BigDecimal.valueOf(999.99), 10, true);
             CreateOrderRequest request = new CreateOrderRequest(
                     "customer@example.com",
-                    List.of(new CreateOrderItemRequest(product.getId(), 2))
-            );
+                    List.of(new CreateOrderItemRequest(product.getId(), 2)));
 
             // Act & Assert
             mockMvc.perform(post("/api/orders")
@@ -95,14 +105,10 @@ class OrderControllerIntegrationTest {
         @DisplayName("Debería fallar con email inválido")
         void shouldFailWithInvalidEmail() throws Exception {
             // Arrange
-            Product product = productRepository.save(
-                    new Product(null, "Laptop", "desc", BigDecimal.valueOf(999.99), 10, true)
-            );
-
+            ProductEntity product = saveProduct("Laptop", BigDecimal.valueOf(999.99), 10, true);
             CreateOrderRequest request = new CreateOrderRequest(
                     "invalidemail",
-                    List.of(new CreateOrderItemRequest(product.getId(), 1))
-            );
+                    List.of(new CreateOrderItemRequest(product.getId(), 1)));
 
             // Act & Assert
             mockMvc.perform(post("/api/orders")
@@ -116,14 +122,10 @@ class OrderControllerIntegrationTest {
         @DisplayName("Debería fallar con stock insuficiente")
         void shouldFailWithInsufficientStock() throws Exception {
             // Arrange
-            Product product = productRepository.save(
-                    new Product(null, "Laptop", "desc", BigDecimal.valueOf(999.99), 2, true)
-            );
-
+            ProductEntity product = saveProduct("Laptop", BigDecimal.valueOf(999.99), 2, true);
             CreateOrderRequest request = new CreateOrderRequest(
                     "customer@example.com",
-                    List.of(new CreateOrderItemRequest(product.getId(), 5))
-            );
+                    List.of(new CreateOrderItemRequest(product.getId(), 5)));
 
             // Act & Assert
             mockMvc.perform(post("/api/orders")
@@ -137,14 +139,10 @@ class OrderControllerIntegrationTest {
         @DisplayName("Debería fallar con producto no disponible")
         void shouldFailWithUnavailableProduct() throws Exception {
             // Arrange
-            Product product = productRepository.save(
-                    new Product(null, "Laptop", "desc", BigDecimal.valueOf(999.99), 10, false)
-            );
-
+            ProductEntity product = saveProduct("Laptop", BigDecimal.valueOf(999.99), 10, false);
             CreateOrderRequest request = new CreateOrderRequest(
                     "customer@example.com",
-                    List.of(new CreateOrderItemRequest(product.getId(), 1))
-            );
+                    List.of(new CreateOrderItemRequest(product.getId(), 1)));
 
             // Act & Assert
             mockMvc.perform(post("/api/orders")
@@ -158,20 +156,12 @@ class OrderControllerIntegrationTest {
         @DisplayName("Debería crear pedido con múltiples artículos")
         void shouldCreateOrderWithMultipleItems() throws Exception {
             // Arrange
-            Product laptop = productRepository.save(
-                    new Product(null, "Laptop", "desc", BigDecimal.valueOf(999.99), 10, true)
-            );
-            Product mouse = productRepository.save(
-                    new Product(null, "Mouse", "desc", BigDecimal.valueOf(29.99), 50, true)
-            );
-
+            ProductEntity laptop = saveProduct("Laptop", BigDecimal.valueOf(999.99), 10, true);
+            ProductEntity mouse  = saveProduct("Mouse",  BigDecimal.valueOf(29.99),  50, true);
             CreateOrderRequest request = new CreateOrderRequest(
                     "customer@example.com",
-                    List.of(
-                            new CreateOrderItemRequest(laptop.getId(), 1),
-                            new CreateOrderItemRequest(mouse.getId(), 2)
-                    )
-            );
+                    List.of(new CreateOrderItemRequest(laptop.getId(), 1),
+                            new CreateOrderItemRequest(mouse.getId(), 2)));
 
             // Act & Assert
             mockMvc.perform(post("/api/orders")
@@ -192,10 +182,7 @@ class OrderControllerIntegrationTest {
         @DisplayName("Debería obtener un pedido existente")
         void shouldGetExistingOrder() throws Exception {
             // Arrange
-            Order order = orderRepository.save(
-                    new Order(null, "customer@example.com", List.of(), BigDecimal.TEN,
-                            Order.OrderStatus.PENDING, null, null)
-            );
+            OrderEntity order = saveOrder("customer@example.com", OrderEntity.OrderStatus.PENDING);
 
             // Act & Assert
             mockMvc.perform(get("/api/orders/" + order.getId()))
@@ -214,14 +201,9 @@ class OrderControllerIntegrationTest {
         @DisplayName("Debería obtener pedidos por email de cliente")
         void shouldGetOrdersByCustomer() throws Exception {
             // Arrange
-            orderRepository.saveAll(List.of(
-                    new Order(null, "customer1@example.com", List.of(), BigDecimal.TEN,
-                            Order.OrderStatus.PENDING, null, null),
-                    new Order(null, "customer1@example.com", List.of(), BigDecimal.TEN,
-                            Order.OrderStatus.CONFIRMED, null, null),
-                    new Order(null, "customer2@example.com", List.of(), BigDecimal.TEN,
-                            Order.OrderStatus.PENDING, null, null)
-            ));
+            saveOrder("customer1@example.com", OrderEntity.OrderStatus.PENDING);
+            saveOrder("customer1@example.com", OrderEntity.OrderStatus.CONFIRMED);
+            saveOrder("customer2@example.com", OrderEntity.OrderStatus.PENDING);
 
             // Act & Assert
             mockMvc.perform(get("/api/orders/customer/customer1@example.com"))
@@ -238,14 +220,9 @@ class OrderControllerIntegrationTest {
         @DisplayName("Debería obtener pedidos por estado")
         void shouldGetOrdersByStatus() throws Exception {
             // Arrange
-            orderRepository.saveAll(List.of(
-                    new Order(null, "customer1@example.com", List.of(), BigDecimal.TEN,
-                            Order.OrderStatus.PENDING, null, null),
-                    new Order(null, "customer2@example.com", List.of(), BigDecimal.TEN,
-                            Order.OrderStatus.PENDING, null, null),
-                    new Order(null, "customer3@example.com", List.of(), BigDecimal.TEN,
-                            Order.OrderStatus.CONFIRMED, null, null)
-            ));
+            saveOrder("customer1@example.com", OrderEntity.OrderStatus.PENDING);
+            saveOrder("customer2@example.com", OrderEntity.OrderStatus.PENDING);
+            saveOrder("customer3@example.com", OrderEntity.OrderStatus.CONFIRMED);
 
             // Act & Assert
             mockMvc.perform(get("/api/orders/status/PENDING"))
@@ -262,10 +239,7 @@ class OrderControllerIntegrationTest {
         @DisplayName("Debería confirmar un pedido")
         void shouldConfirmOrder() throws Exception {
             // Arrange
-            Order order = orderRepository.save(
-                    new Order(null, "customer@example.com", List.of(), BigDecimal.TEN,
-                            Order.OrderStatus.PENDING, null, null)
-            );
+            OrderEntity order = saveOrder("customer@example.com", OrderEntity.OrderStatus.PENDING);
 
             // Act & Assert
             mockMvc.perform(post("/api/orders/" + order.getId() + "/confirm"))
@@ -277,10 +251,7 @@ class OrderControllerIntegrationTest {
         @DisplayName("Debería fallar al confirmar un pedido ya confirmado")
         void shouldFailConfirmingAlreadyConfirmedOrder() throws Exception {
             // Arrange
-            Order order = orderRepository.save(
-                    new Order(null, "customer@example.com", List.of(), BigDecimal.TEN,
-                            Order.OrderStatus.CONFIRMED, null, null)
-            );
+            OrderEntity order = saveOrder("customer@example.com", OrderEntity.OrderStatus.CONFIRMED);
 
             // Act & Assert
             mockMvc.perform(post("/api/orders/" + order.getId() + "/confirm"))
@@ -297,10 +268,7 @@ class OrderControllerIntegrationTest {
         @DisplayName("Debería cancelar un pedido")
         void shouldCancelOrder() throws Exception {
             // Arrange
-            Order order = orderRepository.save(
-                    new Order(null, "customer@example.com", List.of(), BigDecimal.TEN,
-                            Order.OrderStatus.PENDING, null, null)
-            );
+            OrderEntity order = saveOrder("customer@example.com", OrderEntity.OrderStatus.PENDING);
 
             // Act & Assert
             mockMvc.perform(post("/api/orders/" + order.getId() + "/cancel"))

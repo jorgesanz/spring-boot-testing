@@ -1,10 +1,10 @@
 package f5.factoria.spring_boot_tests.e2e;
 
-import f5.factoria.spring_boot_tests.dto.CreateOrderItemRequest;
-import f5.factoria.spring_boot_tests.dto.CreateOrderRequest;
-import f5.factoria.spring_boot_tests.dto.CreateProductRequest;
-import f5.factoria.spring_boot_tests.repository.OrderRepository;
-import f5.factoria.spring_boot_tests.repository.ProductRepository;
+import f5.factoria.spring_boot_tests.controller.dto.CreateOrderItemRequest;
+import f5.factoria.spring_boot_tests.controller.dto.CreateOrderRequest;
+import f5.factoria.spring_boot_tests.controller.dto.CreateProductRequest;
+import f5.factoria.spring_boot_tests.repository.JpaOrderRepository;
+import f5.factoria.spring_boot_tests.repository.JpaProductRepository;
 import io.restassured.RestAssured;
 import io.restassured.response.Response;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,10 +49,10 @@ class EcommerceE2ETest {
     private int port;
 
     @Autowired
-    private ProductRepository productRepository;
+    private JpaProductRepository productRepository;
 
     @Autowired
-    private OrderRepository orderRepository;
+    private JpaOrderRepository orderRepository;
 
     @BeforeEach
     void setUp() {

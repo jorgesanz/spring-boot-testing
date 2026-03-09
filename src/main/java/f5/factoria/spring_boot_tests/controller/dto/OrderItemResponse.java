@@ -1,8 +1,8 @@
-package f5.factoria.spring_boot_tests.dto;
+package f5.factoria.spring_boot_tests.controller.dto;
 
 import java.math.BigDecimal;
 
-public record OrderItemDTO(
+public record OrderItemResponse(
     Long id,
     Long productId,
     String productName,

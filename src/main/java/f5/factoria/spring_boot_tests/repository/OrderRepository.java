@@ -1,14 +1,22 @@
 package f5.factoria.spring_boot_tests.repository;
 
-import f5.factoria.spring_boot_tests.entity.Order;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.stereotype.Repository;
+import f5.factoria.spring_boot_tests.service.model.Order;
 
 import java.util.List;
+import java.util.Optional;
 
-@Repository
-public interface OrderRepository extends JpaRepository<Order, Long> {
-    List<Order> findByCustomerEmail(String customerEmail);
+/**
+ * Contrato de persistencia de pedidos que usa el servicio.
+ * La implementación vive en esta misma capa (repository).
+ */
+public interface OrderRepository {
+
+    Order save(Order order);
+
+    Optional<Order> findById(Long id);
+
+    List<Order> findByCustomerEmail(String email);
+
     List<Order> findByStatus(Order.OrderStatus status);
 }
 

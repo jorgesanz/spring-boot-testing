@@ -1,14 +1,26 @@
 package f5.factoria.spring_boot_tests.repository;
 
-import f5.factoria.spring_boot_tests.entity.Product;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.stereotype.Repository;
+import f5.factoria.spring_boot_tests.service.model.Product;
 
 import java.util.List;
+import java.util.Optional;
 
-@Repository
-public interface ProductRepository extends JpaRepository<Product, Long> {
-    List<Product> findByActive(Boolean active);
-    List<Product> findByNameContainingIgnoreCase(String name);
+/**
+ * Contrato de persistencia de productos que usa el servicio.
+ * La implementación vive en esta misma capa (repository).
+ */
+public interface ProductRepository {
+
+    Product save(Product product);
+
+    Optional<Product> findById(Long id);
+
+    List<Product> findAllActive();
+
+    List<Product> findByNameContaining(String name);
+
+    boolean existsById(Long id);
+
+    void deleteById(Long id);
 }
 
